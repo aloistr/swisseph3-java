@@ -10,6 +10,12 @@
 #                                         xwin, as native/swisseph3/windows/build.sh
 #                                         builds the official swedll64.dll
 #                                         (XW = xwin directory, default $HOME/xwin)
+#        tools/build_native.sh win32-x86-64-release
+#                                         no compiling: copies the official
+#                                         windows/swedll64.dll of the SE3 release
+#                                         (built on as80 by windows/build.sh) as
+#                                         swisseph3.dll; used by the CI, which
+#                                         does not run xwin (Alois 19-dec-2026)
 # Run from the top of the dev tree.
 #
 # The library is named swisseph3 (libswisseph3.so, libswisseph3.dylib,
@@ -29,6 +35,14 @@ uptodate() {
   fi
   return 1
 }
+# ---- Windows x64: the official DLL of the release ----
+if [ "$1" = "win32-x86-64-release" ]; then
+  OUT=target/native/win32-x86-64
+  mkdir -p $OUT
+  cp $SRC/windows/swedll64.dll $OUT/swisseph3.dll
+  echo "build_native.sh: copied $SRC/windows/swedll64.dll to $OUT/swisseph3.dll, $(wc -c < $OUT/swisseph3.dll) bytes"
+  exit 0
+fi
 # ---- cross build for Windows x64 (compiler settings of windows/build.sh) ----
 if [ "$1" = "win32-x86-64" ]; then
   XW=${XW:-$HOME/xwin}

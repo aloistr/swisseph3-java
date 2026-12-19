@@ -8,19 +8,16 @@
 # Jobs:
 #   native         main jar (Linux x64 only) and one native jar per platform,
 #                  built and tested on that platform
-#   windows-dll    Windows x64 DLL, cross built on Linux with clang-cl,
-#                  lld-link and xwin as native/swisseph3/windows/build.sh
-#                  (same compiler settings as the official swedll64.dll).
-#                  OPEN: "xwin --accept-license" accepts the Microsoft license
-#                  of the CRT and Windows SDK; Alois to decide.
-#   windows-test   runs the tests on Windows with that DLL
+#   windows        Windows x64 native jar with the official swedll64.dll of
+#                  the SE3 release (built on as80), tested on Windows; no
+#                  xwin in CI (Alois 19-dec-2026)
 #   collect        all jars in one artifact for the release
 #
 # Checked 19-dec-2026: action versions = latest releases (gh api:
 # checkout v7.0.1, upload-artifact v7.0.2, download-artifact v8.0.2,
-# setup-java v6.3.0). The Windows cross build and packaging work on as80.
+# setup-java v6.3.0). The Windows jar from the release DLL builds on as80.
 # Not verified, to check on the first run: Temurin 17 on all runners,
-# "pwd -W" of Git Bash for the Windows DLL path, cargo on ubuntu-24.04.
+# bash and sh (Git Bash) on windows-2025.
 name: build
 on:
   push:
@@ -69,33 +66,10 @@ jobs:
           java-version: '8'
           cache: maven
       - run: mvn -B test
-  windows-dll:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: maven
-      - name: Install clang-cl, lld-link, xwin
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang lld
-          cargo install xwin --locked
-          xwin --accept-license --arch x86_64 splat --output $HOME/xwin
-      - name: Cross build swisseph3.dll
-        run: tools/build_native.sh win32-x86-64
-      - name: Windows native jar
-        run: mvn -B package -DskipTests -Dnative.prefix=win32-x86-64
-      - uses: actions/upload-artifact@v7
-        with:
-          name: jar-win32-x86-64
-          path: target/swisseph3-*-win32-x86-64.jar
-  windows-test:
-    needs: windows-dll
+  windows:
+    # Windows x64: the official swedll64.dll of the SE3 release (built on
+    # as80 by windows/build.sh), copied as swisseph3.dll; no compiling, no
+    # xwin in CI (Alois 19-dec-2026). Tests run on Windows with it.
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
@@ -106,17 +80,17 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - uses: actions/download-artifact@v8
-        with:
-          name: jar-win32-x86-64
-          path: winjar
-      - name: Test with the cross built DLL
+      - name: Build and test with the release DLL
         shell: bash
         run: |
-          mkdir -p dll && cd dll && unzip -o ../winjar/*.jar 'win32-x86-64/*' && cd ..
-          mvn -B test -Dnative.skip=true "-DargLine=-Dswisseph3.library=$(pwd -W)/dll/win32-x86-64/swisseph3.dll"
+          sh tools/build_native.sh win32-x86-64-release
+          mvn -B package -Dnative.skip=true -Dnative.prefix=win32-x86-64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jar-win32-x86-64
+          path: target/swisseph3-*-win32-x86-64.jar
   collect:
-    needs: [native, windows-dll, windows-test, java8]
+    needs: [native, windows, java8]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v8
