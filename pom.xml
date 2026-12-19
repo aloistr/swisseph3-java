@@ -210,6 +210,89 @@
       <activation><jdk>[9,)</jdk></activation>
       <properties><maven.compiler.release>8</maven.compiler.release></properties>
     </profile>
+    <!-- Maven Central release (Alois 19-dec-2026), run on as80:
+           mvn -P release deploy -Dci.jars=DIR [-Dcentral.skipUpload=true]
+         DIR holds the native jars swisseph3-VERSION-PREFIX.jar of the CI run of
+         the release tag (gh run download RUN -n swisseph3-java-jars); they are
+         attached with their classifier, the local native jar is not built.
+         Every file is signed with GPG (the key needs its passphrase in
+         gpg-agent); central-publishing-maven-plugin makes the bundle with
+         md5/sha1 and uploads it to the Central Portal (server id "central" in
+         ~/.m2/settings.xml); autoPublish false: publish by hand in the Portal
+         (central.sonatype.org/publish/publish-portal-maven/). -->
+    <profile>
+      <id>release</id>
+      <properties>
+        <central.skipUpload>false</central.skipUpload>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-jar-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>native-jar</id>
+                <phase>none</phase>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>build-helper-maven-plugin</artifactId>
+            <version>3.9.0</version>
+            <executions>
+              <execution>
+                <id>attach-native-jars</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>attach-artifact</goal>
+                </goals>
+                <configuration>
+                  <artifacts>
+                    <artifact><file>${ci.jars}/swisseph3-${project.version}-linux-x86-64.jar</file><type>jar</type><classifier>linux-x86-64</classifier></artifact>
+                    <artifact><file>${ci.jars}/swisseph3-${project.version}-linux-aarch64.jar</file><type>jar</type><classifier>linux-aarch64</classifier></artifact>
+                    <artifact><file>${ci.jars}/swisseph3-${project.version}-darwin-x86-64.jar</file><type>jar</type><classifier>darwin-x86-64</classifier></artifact>
+                    <artifact><file>${ci.jars}/swisseph3-${project.version}-darwin-aarch64.jar</file><type>jar</type><classifier>darwin-aarch64</classifier></artifact>
+                    <artifact><file>${ci.jars}/swisseph3-${project.version}-win32-x86-64.jar</file><type>jar</type><classifier>win32-x86-64</classifier></artifact>
+                  </artifacts>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.8</version>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+                <configuration>
+                  <keyname>799082703E44167312AC92C55ACA9905560DB48D</keyname>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.12.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
+              <autoPublish>false</autoPublish>
+              <waitUntil>validated</waitUntil>
+              <skipUpload>${central.skipUpload}</skipUpload>
+              <deploymentName>swisseph3-java ${project.version}</deploymentName>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
     <profile>
       <id>linux-x86-64</id>
       <activation><os><family>unix</family><name>Linux</name><arch>amd64</arch></os></activation>
