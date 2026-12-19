@@ -95,6 +95,13 @@ case "$os-$cpu" in
   *) echo "build_native.sh: platform $os-$cpu not supported (Windows: cross build win32-x86-64 on Linux)" >&2; exit 1 ;;
 esac
 OUT=target/native/$prefix
+# macOS: lowest macOS that loads the library (default 11.0, as JNA's own
+# darwin-aarch64 part); without it the build machine's version is taken
+# (3.2.0 built on macos-15: minos 15.0). Linux: the glibc of the build
+# machine counts, so the CI builds in the manylinux2014 container (glibc 2.17).
+case "$os" in
+  Darwin) export MACOSX_DEPLOYMENT_TARGET=${MACOSX_DEPLOYMENT_TARGET:-11.0} ;;
+esac
 uptodate $OUT/$lib && exit 0
 srcs=""
 for o in $objs; do srcs="$srcs $SRC/${o%.o}.c"; done

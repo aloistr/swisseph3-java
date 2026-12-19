@@ -10,8 +10,13 @@ astrological charts with planets, houses and asteroids.
 - Built and tested by GitHub Actions on Linux x86-64 and aarch64, macOS
   Intel and arm64, Windows x64; Java 8 and 17
 
-> Version 3.2.0, contains Swiss Ephemeris 3.02.00. Not yet on Maven
-> Central: build from source or use the jars of the GitHub CI.
+> Version 3.2.1, contains Swiss Ephemeris 3.02.00. On Maven Central:
+> `ch.astro:swisseph3:3.2.1`.
+>
+> Do not use 3.2.0: its native libraries for Linux need glibc 2.38 (they do
+> not load on RHEL 9, Ubuntu 22.04 and other older systems) and those for
+> macOS need macOS 15. 3.2.1 fixes this (Linux: glibc 2.17 or newer, macOS
+> 11 or newer); the Java code is the same.
 
 API documentation: <https://www.astro.com/swisseph/bindings/java/>
 (from the first release on). All Swiss Ephemeris bindings:
@@ -28,18 +33,18 @@ of the native jar is the platform name used by JNA:
 <dependency>
   <groupId>ch.astro</groupId>
   <artifactId>swisseph3</artifactId>
-  <version>3.2.0</version>
+  <version>3.2.1</version>
 </dependency>
 <dependency>
   <groupId>ch.astro</groupId>
   <artifactId>swisseph3</artifactId>
-  <version>3.2.0</version>
+  <version>3.2.1</version>
   <classifier>linux-x86-64</classifier>
 </dependency>
 ```
 
-The version is the Swiss Ephemeris version: 3.2.0 contains Swiss
-Ephemeris 3.02.00. The library checks at load time that the native library
+The version follows the Swiss Ephemeris version: 3.2.x contains Swiss
+Ephemeris 3.02.00; the last number counts fixes of the binding itself. The library checks at load time that the native library
 has exactly this version. Without the native jar, the first call throws an
 `UnsatisfiedLinkError` that names the classifier to add. A library built
 elsewhere can be given with `-Dswisseph3.library=/path/to/libswisseph3.so`.
@@ -209,7 +214,7 @@ mvn package
 ```
 
 `mvn package` builds the main jar and the native jar of the build machine
-(`target/swisseph3-3.2.0.jar`, `target/swisseph3-3.2.0-<platform>.jar`).
+(`target/swisseph3-3.2.1.jar`, `target/swisseph3-3.2.1-<platform>.jar`).
 The C library is compiled from the Swiss Ephemeris 3 release in the git
 submodule `native/swisseph3` (tag v3.02.00) by `tools/build_native.sh`,
 which Maven runs before compiling (Linux and macOS; a C compiler is

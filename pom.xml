@@ -6,7 +6,7 @@
   <!-- groupId ch.astro, package ch.astro.swisseph3 (Alois 19-dec-2026) -->
   <groupId>ch.astro</groupId>
   <artifactId>swisseph3</artifactId>
-  <version>3.2.0</version>
+  <version>3.2.1</version>
   <packaging>jar</packaging>
   <name>swisseph3-java</name>
   <description>Java (JNA) binding for Swiss Ephemeris 3.02.00 by Astrodienst</description>

@@ -1,13 +1,15 @@
 # Build and test swisseph3-java on all platforms; collect the jars.
 #
-# DRAFT of 19-dec-2026, not yet run (the GitHub repository does not exist
-# yet). Runner labels from docs.github.com "GitHub-hosted runners"
+# Runner labels from docs.github.com "GitHub-hosted runners"
 # (19-dec-2026): ubuntu-24.04 (x64), ubuntu-24.04-arm, macos-15-intel
 # (Intel), macos-15 (arm64), windows-2025 (x64).
 #
 # Jobs:
 #   native         main jar (Linux x64 only) and one native jar per platform,
-#                  built and tested on that platform
+#                  built and tested on that platform; Linux libraries built in
+#                  the manylinux2014 container (glibc 2.17), macOS with minimum
+#                  macOS 11.0; tools/check_native.sh fails the job if a library
+#                  needs more (release 3.2.0 needed glibc 2.38 and macOS 15.0)
 #   windows        Windows x64 DLL built on windows-2025 with clang-cl and
 #                  the CRT/SDK of Visual Studio (no xwin, Alois 19-dec-2026);
 #                  tests also run with the official swedll64.dll of the release
@@ -32,10 +34,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04,     prefix: linux-x86-64 }
-          - { os: ubuntu-24.04-arm, prefix: linux-aarch64 }
-          - { os: macos-15-intel,   prefix: darwin-x86-64 }
-          - { os: macos-15,         prefix: darwin-aarch64 }
+          - { os: ubuntu-24.04,     prefix: linux-x86-64,   container: quay.io/pypa/manylinux2014_x86_64 }
+          - { os: ubuntu-24.04-arm, prefix: linux-aarch64,  container: quay.io/pypa/manylinux2014_aarch64 }
+          - { os: macos-15-intel,   prefix: darwin-x86-64,  container: '' }
+          - { os: macos-15,         prefix: darwin-aarch64, container: '' }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -46,8 +48,20 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      # Linux: built in the manylinux2014 container (CentOS 7, glibc 2.17), so
+      # that the library loads on every Linux with glibc >= 2.17; built on the
+      # runner itself it needed glibc 2.38 (release 3.2.0)
+      - name: Build the native library (Linux, manylinux2014)
+        if: matrix.container != ''
+        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/w" -w /w -e CC=gcc ${{ matrix.container }} sh tools/build_native.sh
+      # macOS: MACOSX_DEPLOYMENT_TARGET 11.0, set in tools/build_native.sh
+      - name: Build the native library (macOS)
+        if: matrix.container == ''
+        run: sh tools/build_native.sh
+      - name: Check the minimum glibc / macOS of the library
+        run: sh tools/check_native.sh target/native/${{ matrix.prefix }}/libswisseph3.*
       - name: Build and test
-        run: mvn -B package -Dnative.prefix=${{ matrix.prefix }}
+        run: mvn -B package -Dnative.skip=true -Dnative.prefix=${{ matrix.prefix }}
       - uses: actions/upload-artifact@v7
         with:
           name: jar-${{ matrix.prefix }}
