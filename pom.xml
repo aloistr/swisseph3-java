@@ -182,6 +182,8 @@
         <version>3.12.0</version>
         <configuration>
           <excludePackageNames>ch.astro.swisseph3.internal</excludePackageNames>
+          <!-- start page: chart, asteroids, more, other functions (brief of se3work, rule 7) -->
+          <overview>${basedir}/src/main/javadoc/overview.html</overview>
           <!-- parameters are named as in the C manual; no @param/@return tags required -->
           <doclint>all,-missing</doclint>
           <doctitle>swisseph3-java ${project.version} (Swiss Ephemeris 3.02.00)</doctitle>

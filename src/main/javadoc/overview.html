@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Java Swisseph3 - Java binding for Swiss Ephemeris 3</title>
+</head>
+<body>
+Java binding for the Swiss Ephemeris 3.02.00 of Astrodienst: planets,
+houses and asteroids for astrological charts.
+
+<p>One planet, geocentric and tropical (the defaults); an ordinary chart
+needs no ephemeris files:</p>
+<pre>{@code
+double jdUt = SwissEph3.julday(1997, 9, 30, 14.0, true);   // 30 Sep 1997, 14:00 UT
+try (Context ctx = new Context()) {
+  Calc sun = ctx.calcUt(jdUt, SweConst.SE_SUN, 0);
+  System.out.println(sun.longitude());                        // 187.44...
+}
+}</pre>
+
+<p>Contents:</p>
+<ul>
+<li><a href="#chart">Calculating a chart</a></li>
+<li><a href="#asteroids">Asteroids</a></li>
+<li><a href="#more">More: house cusp numbering, dates and times, ephemeris
+files, thread safety, errors</a></li>
+<li><a href="#other">Other functions</a></li>
+</ul>
+
+<h2 id="chart">Calculating a chart</h2>
+
+<p>The usual planets, geocentric and tropical, with sign, degree and
+retrograde mark, and the Placidus houses (the code is the example of the
+README; a test runs it):</p>
+<pre>{@code
+import ch.astro.swisseph3.*;
+import static ch.astro.swisseph3.SweConst.*;
+
+String[] signs = {"Ari", "Tau", "Gem", "Cnc", "Leo", "Vir", "Lib", "Sco", "Sgr", "Cap", "Aqr", "Psc"};
+// 30 Sep 1997, 14:00 UT, Zollikon 47n20 8e35
+double jdUt = SwissEph3.julday(1997, 9, 30, 14.0, true);
+try (Context ctx = new Context()) {
+  int[] planets = {SE_SUN, SE_MOON, SE_MERCURY, SE_VENUS, SE_MARS, SE_JUPITER,
+                   SE_SATURN, SE_URANUS, SE_NEPTUNE, SE_PLUTO, SE_MEAN_NODE};
+  for (int body : planets) {
+    Calc p = ctx.calcUt(jdUt, body, SEFLG_SPEED);
+    SplitDeg d = ctx.splitDeg(p.longitude(), SE_SPLIT_DEG_ZODIACAL | SE_SPLIT_DEG_ROUND_SEC);
+    String retro = p.longitudeSpeed() < 0 ? " R" : "";
+    System.out.printf("%-10s %2d %s %02d'%02d\"%s%n", ctx.getPlanetName(body),
+                      d.deg, signs[d.sign], d.min, d.sec, retro);
+  }
+  // houses: Placidus; cusps[1] = house 1 .. cusps[12] = house 12
+  Houses h = ctx.houses(jdUt, 47 + 20 / 60.0, 8 + 35 / 60.0, 'P');
+  System.out.printf("ASC %.4f  MC %.4f%n", h.ascmc[SE_ASC], h.ascmc[SE_MC]);
+  for (int i = 1; i <= 12; i++) {
+    System.out.printf("house %2d  %.4f%n", i, h.cusps[i]);
+  }
+}
+}</pre>
+
+<p>What a chart needs:</p>
+<ul>
+<li>{@link ch.astro.swisseph3.SwissEph3#julday SwissEph3.julday}: calendar
+date and hour (UT) to Julian day.</li>
+<li>{@link ch.astro.swisseph3.Context}: one Swiss Ephemeris context; use it
+with try-with-resources.</li>
+<li>{@link ch.astro.swisseph3.Context#calcUt Context.calcUt}: position of a
+planet, result {@link ch.astro.swisseph3.Calc} (longitude, latitude,
+distance and their speeds; a negative longitude speed means
+retrograde).</li>
+<li>{@link ch.astro.swisseph3.Context#houses Context.houses}: house cusps,
+ascendant and MC, result {@link ch.astro.swisseph3.Houses}.</li>
+<li>{@link ch.astro.swisseph3.Context#splitDeg Context.splitDeg}: degrees to
+sign, degree, minute, second ({@link ch.astro.swisseph3.SplitDeg}).</li>
+<li>{@link ch.astro.swisseph3.Context#getPlanetName Context.getPlanetName}:
+name of a body.</li>
+<li>{@link ch.astro.swisseph3.SweConst}: the constants with the names of
+the C library (SE_SUN, SEFLG_SPEED, ...).</li>
+</ul>
+<p>The complete program ChartExample (planets, houses, aspects) is in the
+repository: src/test/java/ch/astro/swisseph3/examples/ChartExample.java.
+Manual: <a href="https://www.astro.com/swisseph/swephprg3.htm#the-programming-steps-to-get-a-planets-position">swephprg3
+1, the programming steps to get a planet's position</a>.</p>
+
+<h2 id="asteroids">Asteroids</h2>
+
+<p>Chiron, Pholus, Ceres, Pallas, Juno and Vesta are built in and need no
+files; they are computed like the planets:</p>
+<pre>{@code
+int[] asteroids = {SE_CHIRON, SE_PHOLUS, SE_CERES, SE_PALLAS, SE_JUNO, SE_VESTA};
+for (int body : asteroids) {
+  System.out.println(ctx.getPlanetName(body) + " " + ctx.calcUt(jdUt, body, 0).longitude());
+}
+}</pre>
+<p>Numbered asteroids are described under <a href="#other">Other
+functions</a>.</p>
+
+<h2 id="more">More</h2>
+
+<h3>House cusp numbering</h3>
+<p>House cusps are numbered as in the C library: {@code cusps[1]} is house
+1 .. {@code cusps[12]} house 12, {@code cusps[0]} is 0; 37 elements for the
+Gauquelin sectors ({@code 'G'}). If a house system cannot be computed
+(Placidus or Koch beyond the polar circle), the library returns Porphyry
+cusps and {@link ch.astro.swisseph3.Houses#porphyryFallback} is true.
+{@code ascmc[SE_ASC]} is the ascendant, {@code ascmc[SE_MC]} the MC.
+Manual: <a href="https://www.astro.com/swisseph/swephprg3.htm#house-cusp-calculation">swephprg3
+15, house cusp calculation</a>.</p>
+
+<h3>Dates and times</h3>
+<p>Methods ending in {@code Ut} and the house methods take a Julian day in
+UT, the others in TT (ephemeris time).
+{@link ch.astro.swisseph3.SwissEph3#julday SwissEph3.julday} and
+{@link ch.astro.swisseph3.SwissEph3#revjul SwissEph3.revjul} convert a
+calendar date with decimal hour without time scales;
+{@link ch.astro.swisseph3.Context#utcToJd Context.utcToJd} converts a UTC
+date and time with leap seconds and Delta T
+({@link ch.astro.swisseph3.UtcJd}), and
+{@link ch.astro.swisseph3.Context#jdut1ToUtc Context.jdut1ToUtc} converts
+back. Manual: <a href="https://www.astro.com/swisseph/swephprg3.htm#date-and-time-conversion-functions">swephprg3
+9, date and time conversion functions</a>.</p>
+
+<h3>Ephemeris files</h3>
+<p>The planets of 1200 - 2400 CE, the built-in asteroids, the fixed stars
+and the fictitious bodies need no files. Other years and numbered
+asteroids need the data files of the Swiss Ephemeris 3 repository
+(folder ephe); {@link ch.astro.swisseph3.Context#setEphePath
+Context.setEphePath} tells the context where they are.
+{@link ch.astro.swisseph3.Context#getCurrentFileData
+Context.getCurrentFileData} tells which data the last calculation used.
+Manual: <a href="https://www.astro.com/swisseph/swephprg3.htm#the-ephemeris-files-and-file-related-functions">swephprg3
+2, the ephemeris files</a>.</p>
+
+<h3>Thread safety</h3>
+<p>Swiss Ephemeris 3 keeps all its state (ephemeris path, sidereal mode,
+observer, open files, cached positions) in a context. A
+{@link ch.astro.swisseph3.Context} owns one context; contexts are
+independent of each other. Use one context per thread or task; there is
+no global lock. A context must not be used by two threads at the same
+time; it may be created in one thread and used in another. The static
+methods of {@link ch.astro.swisseph3.SwissEph3} have no state and may be
+called from any thread. Manual: <a href="https://www.astro.com/swisseph/swephprg3.htm#contexts-several-independent-states-since-3.01.00">swephprg3
+20, contexts</a>.</p>
+
+<h3>Errors</h3>
+<p>An error of the C library (negative return code) throws the unchecked
+{@link ch.astro.swisseph3.SwissEphException} with the return code and the
+error text of the library. Warnings are in the {@code warning} field of the
+result. The native library is loaded at the first call; without the
+native jar of the platform this throws an UnsatisfiedLinkError that names
+the Maven classifier to add.</p>
+
+<h2 id="other">Other functions</h2>
+
+<p>{@link ch.astro.swisseph3.Context} wraps all functions of the C library
+except four marked "secret" in swephexp.h; each method names the C
+function it calls (swe_sol_eclipse_when_glob: solEclipseWhenGlob).
+Grouped by subject:</p>
+
+<h3>Numbered asteroids</h3>
+<p>Body number {@code SE_AST_OFFSET + number}, e.g.
+{@code SE_AST_OFFSET + 433} for Eros; each needs its ephemeris file
+(see <a href="#more">Ephemeris files</a>). Which asteroids exist and
+where the files come from: <a href="https://www.astro.com/swisseph/swisseph3.htm#asteroids">swisseph3
+2.3 asteroids</a>, <a href="https://www.astro.com/swisseph/swisseph3.htm#which-asteroids-are-available">2.3.1
+which asteroids are available</a>,
+<a href="https://www.astro.com/swisseph/swephprg3.htm#additional-asteroids-comets-interstellar-objects">swephprg3
+3.2.1</a>.</p>
+
+<h3>Sidereal zodiac</h3>
+<p>{@link ch.astro.swisseph3.Context#setSidMode setSidMode} with
+{@code SEFLG_SIDEREAL} in the flags;
+{@link ch.astro.swisseph3.Context#getAyanamsaExUt getAyanamsaExUt},
+{@link ch.astro.swisseph3.Context#getAyanamsaUt getAyanamsaUt},
+{@link ch.astro.swisseph3.Context#getAyanamsaEx getAyanamsaEx},
+{@link ch.astro.swisseph3.Context#getAyanamsa getAyanamsa},
+{@link ch.astro.swisseph3.SwissEph3#getAyanamsaName SwissEph3.getAyanamsaName}.
+Manual: <a href="https://www.astro.com/swisseph/swephprg3.htm#sidereal-mode-functions">swephprg3 12</a>.</p>
+
+<h3>More house functions</h3>
+<p>{@link ch.astro.swisseph3.Context#housesEx housesEx},
+{@link ch.astro.swisseph3.Context#housesEx2 housesEx2} (with flags, e.g.
+sidereal), {@link ch.astro.swisseph3.Context#housesArmc housesArmc},
+{@link ch.astro.swisseph3.Context#housesArmcEx2 housesArmcEx2},
+{@link ch.astro.swisseph3.Context#housePos housePos} (house position of a
+planet), {@link ch.astro.swisseph3.Context#gauquelinSector gauquelinSector},
+{@link ch.astro.swisseph3.SwissEph3#houseName SwissEph3.houseName}.
+Manual: <a href="https://www.astro.com/swisseph/swephprg3.htm#house-cusp-calculation">swephprg3
+15</a>, <a href="https://www.astro.com/swisseph/swephprg3.htm#house-position-of-a-planet-swe_house_pos">16</a>.</p>
+
+<h3>Topocentric positions, other centers</h3>
+<p>{@link ch.astro.swisseph3.Context#setTopo setTopo} with
+{@code SEFLG_TOPOCTR}; heliocentric and barycentric positions with
+{@code SEFLG_HELCTR}, {@code SEFLG_BARYCTR};
+{@link ch.astro.swisseph3.Context#calcPctr calcPctr} (position seen from
+another planet). Manual: <a href="https://www.astro.com/swisseph/swephprg3.htm#the-function-swe_set_topo-for-topocentric-planet-positions">swephprg3
+11</a>, <a href="https://www.astro.com/swisseph/swephprg3.htm#options-chosen-by-flag-bits-long-iflag">3.3
+flag bits</a>.</p>
+
+<h3>Time, Delta T, sidereal time</h3>
+<p>{@link ch.astro.swisseph3.Context#jdetToUtc jdetToUtc},
+{@link ch.astro.swisseph3.SwissEph3#utcTimeZone SwissEph3.utcTimeZone},
+{@link ch.astro.swisseph3.SwissEph3#dateConversion SwissEph3.dateConversion},
+{@link ch.astro.swisseph3.SwissEph3#dayOfWeek SwissEph3.dayOfWeek},
+{@link ch.astro.swisseph3.Context#deltat deltat},
+{@link ch.astro.swisseph3.Context#deltatEx deltatEx},
+{@link ch.astro.swisseph3.Context#timeEqu timeEqu},
+{@link ch.astro.swisseph3.Context#lmtToLat lmtToLat},
+{@link ch.astro.swisseph3.Context#latToLmt latToLmt},
+{@link ch.astro.swisseph3.Context#sidtime sidtime},
+{@link ch.astro.swisseph3.Context#sidtime0 sidtime0}; settings
+{@link ch.astro.swisseph3.Context#setTidAcc setTidAcc},
+{@link ch.astro.swisseph3.Context#getTidAcc getTidAcc},
+{@link ch.astro.swisseph3.Context#setDeltaTUserdef setDeltaTUserdef},
+{@link ch.astro.swisseph3.Context#setInterpolateNut setInterpolateNut}.
+Manual: <a href="https://www.astro.com/swisseph/swephprg3.htm#date-and-time-conversion-functions">swephprg3
+9</a>, <a href="https://www.astro.com/swisseph/swephprg3.htm#delta-t-related-functions">10</a>,
+<a href="https://www.astro.com/swisseph/swephprg3.htm#sidereal-time-with-swe_sidtime-and-swe_sidtime0">17</a>.</p>
+
+<h3>Angles and formatting</h3>
+<p>Static methods of {@link ch.astro.swisseph3.SwissEph3}:
+{@link ch.astro.swisseph3.SwissEph3#degnorm degnorm},
+{@link ch.astro.swisseph3.SwissEph3#radnorm radnorm},
+{@link ch.astro.swisseph3.SwissEph3#degMidp degMidp},
+{@link ch.astro.swisseph3.SwissEph3#difdeg2n difdeg2n},
+{@link ch.astro.swisseph3.SwissEph3#cotrans cotrans},
+{@link ch.astro.swisseph3.SwissEph3#cs2degstr cs2degstr} and the other
+functions without context (swephprg3 20.2).</p>
+
+<h3>Files and settings</h3>
+<p>{@link ch.astro.swisseph3.Context#setEphePath setEphePath},
+{@link ch.astro.swisseph3.Context#setJplFile setJplFile},
+{@link ch.astro.swisseph3.Context#getCurrentFileData getCurrentFileData},
+{@link ch.astro.swisseph3.Context#getDenum getDenum},
+{@link ch.astro.swisseph3.Context#closeFiles closeFiles},
+{@link ch.astro.swisseph3.SwissEph3#version SwissEph3.version},
+{@link ch.astro.swisseph3.SwissEph3#getLibraryPath SwissEph3.getLibraryPath}.
+The raw JNA interface ch.astro.swisseph3.internal.SweLib (generated from
+swephexp.h, not part of this documentation) and
+{@link ch.astro.swisseph3.Context#rawPointer Context.rawPointer} give
+access to the C functions directly.</p>
+
+<h3>Astronomical functions - rarely needed in astrology programs</h3>
+<ul>
+<li>Fixed stars: {@link ch.astro.swisseph3.Context#fixstar2Ut fixstar2Ut},
+{@link ch.astro.swisseph3.Context#fixstar2 fixstar2},
+{@link ch.astro.swisseph3.Context#fixstarUt fixstarUt},
+{@link ch.astro.swisseph3.Context#fixstar fixstar},
+{@link ch.astro.swisseph3.Context#fixstar2Mag fixstar2Mag},
+{@link ch.astro.swisseph3.Context#fixstarMag fixstarMag}
+(<a href="https://www.astro.com/swisseph/swephprg3.htm#fixed-stars-functions">swephprg3 6</a>).</li>
+<li>Crossings: {@link ch.astro.swisseph3.Context#solcrossUt solcrossUt},
+{@link ch.astro.swisseph3.Context#mooncrossUt mooncrossUt},
+{@link ch.astro.swisseph3.Context#mooncrossNodeUt mooncrossNodeUt},
+{@link ch.astro.swisseph3.Context#helioCrossUt helioCrossUt} and their TT
+versions (<a href="https://www.astro.com/swisseph/swephprg3.htm#functions-to-find-crossings-of-planets-over-positions">swephprg3 4</a>).</li>
+<li>Nodes, apsides, orbits:
+{@link ch.astro.swisseph3.Context#nodApsUt nodApsUt},
+{@link ch.astro.swisseph3.Context#nodAps nodAps},
+{@link ch.astro.swisseph3.Context#getOrbitalElements getOrbitalElements},
+{@link ch.astro.swisseph3.Context#orbitMaxMinTrueDistance orbitMaxMinTrueDistance}
+(<a href="https://www.astro.com/swisseph/swephprg3.htm#apsides-and-nodes-kepler-elements-and-orbital-periods">swephprg3 7</a>).</li>
+<li>Eclipses and occultations:
+{@link ch.astro.swisseph3.Context#solEclipseWhenGlob solEclipseWhenGlob},
+{@link ch.astro.swisseph3.Context#solEclipseWhenLoc solEclipseWhenLoc},
+{@link ch.astro.swisseph3.Context#solEclipseWhere solEclipseWhere},
+{@link ch.astro.swisseph3.Context#solEclipseHow solEclipseHow},
+{@link ch.astro.swisseph3.Context#lunEclipseWhen lunEclipseWhen},
+{@link ch.astro.swisseph3.Context#lunEclipseWhenLoc lunEclipseWhenLoc},
+{@link ch.astro.swisseph3.Context#lunEclipseHow lunEclipseHow},
+{@link ch.astro.swisseph3.Context#lunOccultWhenGlob lunOccultWhenGlob},
+{@link ch.astro.swisseph3.Context#lunOccultWhenLoc lunOccultWhenLoc},
+{@link ch.astro.swisseph3.Context#lunOccultWhere lunOccultWhere}
+(<a href="https://www.astro.com/swisseph/swephprg3.htm#eclipses-risings-settings-meridian-transits-planetary-phenomena">swephprg3 8</a>).</li>
+<li>Rising, setting, meridian transit:
+{@link ch.astro.swisseph3.Context#riseTrans riseTrans},
+{@link ch.astro.swisseph3.Context#riseTransTrueHor riseTransTrueHor}
+(<a href="https://www.astro.com/swisseph/swephprg3.htm#swe_rise_trans-and-swe_rise_trans_true_hor-risings-settings-meridian-transits">swephprg3 8.12</a>).</li>
+<li>Planetary phenomena, horizon, refraction:
+{@link ch.astro.swisseph3.Context#phenoUt phenoUt},
+{@link ch.astro.swisseph3.Context#pheno pheno},
+{@link ch.astro.swisseph3.Context#azalt azalt},
+{@link ch.astro.swisseph3.Context#azaltRev azaltRev},
+{@link ch.astro.swisseph3.Context#setLapseRate setLapseRate},
+{@link ch.astro.swisseph3.SwissEph3#refrac SwissEph3.refrac},
+{@link ch.astro.swisseph3.SwissEph3#refracExtended SwissEph3.refracExtended}
+(swephprg3 8.13 - 8.16).</li>
+<li>Heliacal events and visibility:
+{@link ch.astro.swisseph3.Context#heliacalUt heliacalUt},
+{@link ch.astro.swisseph3.Context#heliacalPhenoUt heliacalPhenoUt},
+{@link ch.astro.swisseph3.Context#visLimitMag visLimitMag}
+(swephprg3 8.17 - 8.19).</li>
+</ul>
+
+<h3>Manuals</h3>
+<p><a href="https://www.astro.com/swisseph/swephprg3.htm">Programmer's
+manual swephprg3</a>, <a href="https://www.astro.com/swisseph/swisseph3.htm">general
+documentation swisseph3</a>. License: dual, GNU Affero General Public
+License or Swiss Ephemeris Professional License, as the Swiss Ephemeris
+itself.</p>
+</body>
+</html>

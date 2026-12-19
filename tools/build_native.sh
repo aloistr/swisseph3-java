@@ -81,6 +81,10 @@ os=$(uname -s); cpu=$(uname -m)
 case "$os" in
   MINGW64*|MSYS*)
     test -n "$INCLUDE" || { echo "build_native.sh: INCLUDE not set; run vcvars64.bat of Visual Studio first" >&2; exit 1; }
+    # Git Bash (MSYS) rewrites arguments that look like Unix paths, also the
+    # options /nologo, /c ... (CI run 50511767600: "cannot open input file
+    # 'C:\Program Files\Git\nologo.obj'"); switch that off
+    export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
     build_win "" "" ;;
 esac
 case "$os-$cpu" in

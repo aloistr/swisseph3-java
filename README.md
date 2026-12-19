@@ -12,6 +12,10 @@ astrological charts with planets, houses and asteroids.
 > Version 3.2.0 (Swiss Ephemeris 3.02.00), in development, not yet
 > published.
 
+API documentation: <https://www.astro.com/swisseph/bindings/java/>
+(from the first release on). All Swiss Ephemeris bindings:
+<https://www.astro.com/swisseph/bindings/>.
+
 ## Installation
 
 Maven: the main jar plus the native jar of your platform. The classifier
@@ -208,22 +212,25 @@ mvn package
 The C library is compiled from the Swiss Ephemeris 3 release in the git
 submodule `native/swisseph3` (tag v3.02.00) by `tools/build_native.sh`,
 which Maven runs before compiling (Linux and macOS; a C compiler is
-needed). For Windows x64 the native jar contains the official
-`windows/swedll64.dll` of the Swiss Ephemeris 3 release, as
-`swisseph3.dll`:
+needed). On Windows, `tools/build_native.sh` runs in Git Bash after
+`vcvars64.bat` of Visual Studio and builds `swisseph3.dll` with clang-cl
+and lld-link, with the compiler settings of the official Swiss Ephemeris
+DLLs (`native/swisseph3/windows/build.sh`); then:
 
 ```
-tools/build_native.sh win32-x86-64-release
-mvn package -DskipTests -Dnative.skip=true -Dnative.prefix=win32-x86-64
+mvn package -Dnative.skip=true -Dnative.prefix=win32-x86-64
 ```
 
-`tools/build_native.sh win32-x86-64` instead cross builds the DLL on Linux
-with clang-cl, lld-link and xwin, with the compiler settings of the
-official DLL (`native/swisseph3/windows/build.sh`).
+`tools/build_native.sh win32-x86-64` cross builds the DLL on Linux, with
+the same settings and the Windows CRT and SDK of xwin; `tools/build_native.sh
+win32-x86-64-release` takes the official `windows/swedll64.dll` of the
+Swiss Ephemeris 3 release instead.
 
 `tools/gen_jna.pl` generates the constants `SweConst` and the raw
 interface `SweLib` from `swephexp.h`. `.github/workflows/build.yml` builds
-and tests the native jars of all platforms.
+and tests the native jars of all platforms. `tools/build-docs.sh OUTDIR` builds
+the API documentation with javadoc (start page
+`src/main/javadoc/overview.html`).
 
 ## License
 
