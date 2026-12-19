@@ -1,9 +1,16 @@
 #!/bin/sh
 # build_native.sh - compile libswe of the submodule native/swisseph3 into the
-# JNA resource folder of this platform, under target/native/<jna-prefix>/
+# JNA resource folder of a platform, under target/native/<jna-prefix>/
 #
-# usage: tools/build_native.sh   (run from the top of the dev tree; Maven runs
-#                                 it in phase generate-resources)
+# usage: tools/build_native.sh            this platform (Maven runs it in
+#                                         phase generate-resources)
+#        tools/build_native.sh win32-x86-64
+#                                         cross build of the Windows x64 DLL
+#                                         on Linux with clang-cl, lld-link and
+#                                         xwin, as native/swisseph3/windows/build.sh
+#                                         builds the official swedll64.dll
+#                                         (XW = xwin directory, default $HOME/xwin)
+# Run from the top of the dev tree.
 #
 # The library is named swisseph3 (libswisseph3.so, libswisseph3.dylib,
 # swisseph3.dll) so that no system libswe (e.g. SE2) is taken by mistake.
@@ -11,26 +18,53 @@
 set -e
 SRC=native/swisseph3
 test -f $SRC/swephexp.h || { echo "$SRC missing: git submodule update --init" >&2; exit 1; }
-# JNA resource prefix (com.sun.jna.Platform.RESOURCE_PREFIX)
+# object list of the release makefile
+objs=$(sed -n 's/^SWEOBJ *= *//p' $SRC/makefile)
+test -n "$objs" || { echo "SWEOBJ not found in $SRC/makefile" >&2; exit 1; }
+# up to date? $1 = library file
+uptodate() {
+  if [ -f "$1" ]; then
+    newer=$(find $SRC -maxdepth 1 \( -name '*.c' -o -name '*.h' -o -name makefile \) -newer "$1" | head -1)
+    if [ -z "$newer" ]; then echo "build_native.sh: $1 up to date"; return 0; fi
+  fi
+  return 1
+}
+# ---- cross build for Windows x64 (compiler settings of windows/build.sh) ----
+if [ "$1" = "win32-x86-64" ]; then
+  XW=${XW:-$HOME/xwin}
+  test -d $XW/crt || { echo "build_native.sh: xwin not found in $XW" >&2; exit 1; }
+  OUT=target/native/win32-x86-64
+  lib=$OUT/swisseph3.dll
+  uptodate $lib && exit 0
+  od=target/native-obj/win32-x86-64
+  mkdir -p $OUT $od
+  INC="/imsvc $XW/crt/include /imsvc $XW/sdk/include/ucrt /imsvc $XW/sdk/include/um /imsvc $XW/sdk/include/shared"
+  echo "build_native.sh: compiling $(echo $objs | wc -w) files into $lib (clang-cl, x64)"
+  for o in $objs; do
+    f=${o%.o}
+    clang-cl --target=x86_64-pc-windows-msvc /nologo /O2 /MT /DWIN32 /DNDEBUG /D_WINDOWS /DMAKE_DLL \
+      $INC /I$SRC /c $SRC/$f.c /Fo$od/$f.obj
+  done
+  lld-link /nologo /dll /machine:x64 /out:$lib $od/*.obj \
+    /libpath:$XW/crt/lib/x86_64 /libpath:$XW/sdk/lib/um/x86_64 /libpath:$XW/sdk/lib/ucrt/x86_64
+  rm -f $OUT/swisseph3.lib $OUT/swisseph3.exp
+  echo "build_native.sh: done, $(wc -c < $lib) bytes"
+  exit 0
+fi
+test -z "$1" || { echo "build_native.sh: unknown target $1" >&2; exit 1; }
+# ---- this platform; JNA resource prefix (com.sun.jna.Platform.RESOURCE_PREFIX) ----
 os=$(uname -s); cpu=$(uname -m)
 case "$os-$cpu" in
   Linux-x86_64)   prefix=linux-x86-64;   lib=libswisseph3.so;    shared="-shared" ;;
   Linux-aarch64)  prefix=linux-aarch64;  lib=libswisseph3.so;    shared="-shared" ;;
   Darwin-x86_64)  prefix=darwin-x86-64;  lib=libswisseph3.dylib; shared="-dynamiclib" ;;
   Darwin-arm64)   prefix=darwin-aarch64; lib=libswisseph3.dylib; shared="-dynamiclib" ;;
-  *) echo "build_native.sh: platform $os-$cpu not supported yet" >&2; exit 1 ;;
+  *) echo "build_native.sh: platform $os-$cpu not supported (Windows: cross build win32-x86-64 on Linux)" >&2; exit 1 ;;
 esac
 OUT=target/native/$prefix
-# object list of the release makefile, .o -> .c
-objs=$(sed -n 's/^SWEOBJ *= *//p' $SRC/makefile)
-test -n "$objs" || { echo "SWEOBJ not found in $SRC/makefile" >&2; exit 1; }
+uptodate $OUT/$lib && exit 0
 srcs=""
 for o in $objs; do srcs="$srcs $SRC/${o%.o}.c"; done
-# up to date?
-if [ -f $OUT/$lib ]; then
-  newer=$(find $SRC -maxdepth 1 \( -name '*.c' -o -name '*.h' -o -name makefile \) -newer $OUT/$lib | head -1)
-  if [ -z "$newer" ]; then echo "build_native.sh: $OUT/$lib up to date"; exit 0; fi
-fi
 mkdir -p $OUT
 echo "build_native.sh: compiling $(echo $objs | wc -w) files into $OUT/$lib"
 ${CC:-cc} -O2 -fPIC $shared -o $OUT/$lib $srcs -lm

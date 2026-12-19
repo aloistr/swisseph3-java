@@ -1,0 +1,55 @@
+Swiss Ephemeris birth chart
+Birth: 1997-09-30 14:00:00 UTC  JD(UT) = 2450722.083333
+Place: Zollikon, Switzerland, 47n20 8e35
+
+Planets:
+  Sun           7°26'31" Lib
+  Moon         25°18'38" Vir
+  Mercury      27°02'04" Vir
+  Venus        21°15'06" Sco
+  Mars          1°09'16" Sgr
+  Jupiter      12°11'20" Aqr R
+  Saturn       17°39'36" Ari R
+  Uranus        4°48'59" Aqr R
+  Neptune      27°12'01" Cap R
+  Pluto         3°27'39" Sgr
+  mean Node    18°37'12" Vir R
+  Chiron        3°22'31" Sco
+
+  ephemeris used: compiled into the library (sepl_18.se3)
+
+Houses (Placidus):
+  ASC  20°26'09" Cap
+  MC   20°22'39" Sco
+   1   20°26'09" Cap
+   2   11°03'37" Psc
+   3   22°55'06" Ari
+   4   20°22'39" Tau
+   5   10°49'23" Gem
+   6   29°17'53" Gem
+   7   20°26'09" Cnc
+   8   11°03'37" Vir
+   9   22°55'06" Lib
+  10   20°22'39" Sco
+  11   10°49'23" Sgr
+  12   29°17'53" Sgr
+
+Aspects:
+  Sun          Trine        Jupiter      orb +4.75°
+  Sun          Trine        Uranus       orb -2.63°
+  Sun          Sextile      Pluto        orb -3.98°
+  Moon         Conjunction  Mercury      orb +1.72°
+  Moon         Sextile      Venus        orb -4.06°
+  Moon         Trine        Neptune      orb +1.89°
+  Moon         Conjunction  mean Node    orb +6.69°
+  Mercury      Sextile      Mars         orb +4.12°
+  Mercury      Trine        Neptune      orb +0.17°
+  Venus        Sextile      mean Node    orb +2.63°
+  Mars         Sextile      Uranus       orb +3.66°
+  Mars         Sextile      Neptune      orb -3.95°
+  Mars         Conjunction  Pluto        orb +2.31°
+  Jupiter      Conjunction  Uranus       orb +7.37°
+  Uranus       Conjunction  Neptune      orb +7.62°
+  Uranus       Sextile      Pluto        orb +1.36°
+  Uranus       Square       Chiron       orb +1.44°
+  Neptune      Square       Chiron       orb -6.18°

@@ -24,12 +24,29 @@
       <url>https://www.astro.com/swisseph/</url>
     </license>
   </licenses>
+  <!-- developers and scm: required by Maven Central (central.sonatype.org/publish/requirements);
+       names as pyswisseph3 (authors Alois Treindl, maintainers Astrodienst AG), no email -->
+  <developers>
+    <developer>
+      <name>Alois Treindl</name>
+      <organization>Astrodienst AG</organization>
+      <organizationUrl>https://www.astro.com/swisseph/</organizationUrl>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git:https://github.com/aloistr/swisseph3-java.git</connection>
+    <developerConnection>scm:git:git@github.com:aloistr/swisseph3-java.git</developerConnection>
+    <url>https://github.com/aloistr/swisseph3-java</url>
+  </scm>
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.source>1.8</maven.compiler.source>
     <maven.compiler.target>1.8</maven.compiler.target>
     <jna.version>5.19.1</jna.version>
     <junit.version>5.14.5</junit.version>
+    <!-- -Dnative.skip=true: do not run tools/build_native.sh (e.g. Windows,
+         where the DLL is cross built on Linux and given by -Dswisseph3.library) -->
+    <native.skip>false</native.skip>
   </properties>
   <dependencies>
     <dependency>
@@ -74,6 +91,7 @@
               <goal>exec</goal>
             </goals>
             <configuration>
+              <skip>${native.skip}</skip>
               <executable>sh</executable>
               <arguments>
                 <argument>tools/build_native.sh</argument>
@@ -136,11 +154,60 @@
         <artifactId>maven-install-plugin</artifactId>
         <version>3.2.0</version>
       </plugin>
+      <!-- sources and javadoc jars (required by Maven Central) -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-source-plugin</artifactId>
+        <version>3.4.0</version>
+        <configuration>
+          <!-- no native libraries in the sources jar -->
+          <excludes>
+            <exclude>linux-*/**</exclude>
+            <exclude>darwin-*/**</exclude>
+            <exclude>win32-*/**</exclude>
+          </excludes>
+        </configuration>
+        <executions>
+          <execution>
+            <id>attach-sources</id>
+            <goals>
+              <goal>jar-no-fork</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-javadoc-plugin</artifactId>
+        <version>3.12.0</version>
+        <configuration>
+          <excludePackageNames>ch.astro.swisseph3.internal</excludePackageNames>
+          <!-- parameters are named as in the C manual; no @param/@return tags required -->
+          <doclint>all,-missing</doclint>
+          <doctitle>swisseph3-java ${project.version} (Swiss Ephemeris 3.02.00)</doctitle>
+          <windowtitle>swisseph3-java ${project.version}</windowtitle>
+        </configuration>
+        <executions>
+          <execution>
+            <id>attach-javadocs</id>
+            <goals>
+              <goal>jar</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
     </plugins>
   </build>
   <!-- native.prefix = JNA resource prefix of the build machine
        (com.sun.jna.Platform.RESOURCE_PREFIX); must match tools/build_native.sh -->
   <profiles>
+    <!-- JDK 9 and newer (e.g. in CI): compile against the Java 8 API (javac release 8);
+         JDK 8 itself uses source/target 1.8 -->
+    <profile>
+      <id>jdk9plus</id>
+      <activation><jdk>[9,)</jdk></activation>
+      <properties><maven.compiler.release>8</maven.compiler.release></properties>
+    </profile>
     <profile>
       <id>linux-x86-64</id>
       <activation><os><family>unix</family><name>Linux</name><arch>amd64</arch></os></activation>
