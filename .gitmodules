@@ -1,0 +1,3 @@
+[submodule "native/swisseph3"]
+	path = native/swisseph3
+	url = https://github.com/aloistr/swisseph3.git
