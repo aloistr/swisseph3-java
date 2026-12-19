@@ -8,9 +8,11 @@ import java.io.IOException;
  * Loads the native Swiss Ephemeris library once per class loader.
  *
  * <p>Order: the file named by the system property {@code swisseph3.library}
- * (absolute path), else the library of this platform packed in the jar under
- * the JNA resource folder (e.g. {@code linux-x86-64/libswisseph3.so}), which
- * is extracted to a temporary file. The library is named swisseph3, not swe,
+ * (absolute path), else the library of this platform from the classpath,
+ * under the JNA resource folder (e.g. {@code linux-x86-64/libswisseph3.so});
+ * it comes in the native jar of the platform (Maven classifier = that
+ * folder name, e.g. ch.astro:swisseph3:3.2.0:linux-x86-64) and is extracted
+ * to a temporary file. The library is named swisseph3, not swe,
  * so that a system libswe (e.g. of SE2) is never taken by mistake; its
  * swe_version() must equal {@link SweLib#SE_VERSION}.
  */
@@ -40,8 +42,10 @@ public final class NativeLoader {
         File f = Native.extractFromResourcePath(LIBRARY_NAME, NativeLoader.class.getClassLoader());
         path = f.getAbsolutePath();
       } catch (IOException e) {
-        throw new UnsatisfiedLinkError("swisseph3: no native library for this platform in the jar ("
-          + com.sun.jna.Platform.RESOURCE_PREFIX + "): " + e.getMessage());
+        String prefix = com.sun.jna.Platform.RESOURCE_PREFIX;
+        throw new UnsatisfiedLinkError("swisseph3: native library for " + prefix + " not found; add the"
+          + " dependency ch.astro:swisseph3 with classifier " + prefix + " (or set -D" + PROPERTY
+          + "=path): " + e.getMessage());
       }
     }
     SweLib l = Native.load(path, SweLib.class);

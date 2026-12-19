@@ -101,6 +101,35 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
         <version>3.5.1</version>
+        <executions>
+          <!-- main jar: Java classes only, no native library -->
+          <execution>
+            <id>default-jar</id>
+            <configuration>
+              <excludes>
+                <exclude>linux-*/**</exclude>
+                <exclude>darwin-*/**</exclude>
+                <exclude>win32-*/**</exclude>
+              </excludes>
+            </configuration>
+          </execution>
+          <!-- native jar of this platform, classifier = JNA resource prefix
+               (decision Alois 19-dec-2026: one native jar per platform) -->
+          <execution>
+            <id>native-jar</id>
+            <phase>package</phase>
+            <goals>
+              <goal>jar</goal>
+            </goals>
+            <configuration>
+              <classifier>${native.prefix}</classifier>
+              <includes>
+                <include>${native.prefix}/**</include>
+                <include>META-INF/LICENSE</include>
+              </includes>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -109,4 +138,33 @@
       </plugin>
     </plugins>
   </build>
+  <!-- native.prefix = JNA resource prefix of the build machine
+       (com.sun.jna.Platform.RESOURCE_PREFIX); must match tools/build_native.sh -->
+  <profiles>
+    <profile>
+      <id>linux-x86-64</id>
+      <activation><os><family>unix</family><name>Linux</name><arch>amd64</arch></os></activation>
+      <properties><native.prefix>linux-x86-64</native.prefix></properties>
+    </profile>
+    <profile>
+      <id>linux-aarch64</id>
+      <activation><os><family>unix</family><name>Linux</name><arch>aarch64</arch></os></activation>
+      <properties><native.prefix>linux-aarch64</native.prefix></properties>
+    </profile>
+    <profile>
+      <id>darwin-x86-64</id>
+      <activation><os><family>mac</family><arch>x86_64</arch></os></activation>
+      <properties><native.prefix>darwin-x86-64</native.prefix></properties>
+    </profile>
+    <profile>
+      <id>darwin-aarch64</id>
+      <activation><os><family>mac</family><arch>aarch64</arch></os></activation>
+      <properties><native.prefix>darwin-aarch64</native.prefix></properties>
+    </profile>
+    <profile>
+      <id>win32-x86-64</id>
+      <activation><os><family>windows</family><arch>amd64</arch></os></activation>
+      <properties><native.prefix>win32-x86-64</native.prefix></properties>
+    </profile>
+  </profiles>
 </project>
