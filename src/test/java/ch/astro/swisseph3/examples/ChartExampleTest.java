@@ -30,7 +30,8 @@ class ChartExampleTest {
       while ((n = in.read(buf)) > 0) {
         b.write(buf, 0, n);
       }
-      expected = new String(b.toByteArray(), StandardCharsets.UTF_8);
+      // git on Windows may check the file out with CRLF line ends
+      expected = new String(b.toByteArray(), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
     assertEquals(expected, got);
   }

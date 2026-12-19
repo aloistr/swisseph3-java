@@ -10,12 +10,16 @@
 #                                         xwin, as native/swisseph3/windows/build.sh
 #                                         builds the official swedll64.dll
 #                                         (XW = xwin directory, default $HOME/xwin)
+#        tools/build_native.sh            on Windows (Git Bash, after
+#                                         vcvars64.bat of Visual Studio): the
+#                                         same clang-cl build with the CRT and
+#                                         SDK of Visual Studio; used by the CI
+#                                         (no xwin in CI, Alois 19-dec-2026)
 #        tools/build_native.sh win32-x86-64-release
 #                                         no compiling: copies the official
 #                                         windows/swedll64.dll of the SE3 release
 #                                         (built on as80 by windows/build.sh) as
-#                                         swisseph3.dll; used by the CI, which
-#                                         does not run xwin (Alois 19-dec-2026)
+#                                         swisseph3.dll
 # Run from the top of the dev tree.
 #
 # The library is named swisseph3 (libswisseph3.so, libswisseph3.dylib,
@@ -43,31 +47,42 @@ if [ "$1" = "win32-x86-64-release" ]; then
   echo "build_native.sh: copied $SRC/windows/swedll64.dll to $OUT/swisseph3.dll, $(wc -c < $OUT/swisseph3.dll) bytes"
   exit 0
 fi
-# ---- cross build for Windows x64 (compiler settings of windows/build.sh) ----
-if [ "$1" = "win32-x86-64" ]; then
-  XW=${XW:-$HOME/xwin}
-  test -d $XW/crt || { echo "build_native.sh: xwin not found in $XW" >&2; exit 1; }
+# ---- Windows x64 DLL with clang-cl and lld-link, compiler settings of
+# windows/build.sh; $1 = include flags, $2 = library path flags (both empty
+# on Windows, where vcvars64.bat sets INCLUDE and LIB) ----
+build_win() {
   OUT=target/native/win32-x86-64
   lib=$OUT/swisseph3.dll
   uptodate $lib && exit 0
   od=target/native-obj/win32-x86-64
   mkdir -p $OUT $od
-  INC="/imsvc $XW/crt/include /imsvc $XW/sdk/include/ucrt /imsvc $XW/sdk/include/um /imsvc $XW/sdk/include/shared"
-  echo "build_native.sh: compiling $(echo $objs | wc -w) files into $lib (clang-cl, x64)"
+  echo "build_native.sh: compiling $(echo $objs | wc -w) files into $lib ($(clang-cl --version | head -1), x64)"
   for o in $objs; do
     f=${o%.o}
     clang-cl --target=x86_64-pc-windows-msvc /nologo /O2 /MT /DWIN32 /DNDEBUG /D_WINDOWS /DMAKE_DLL \
-      $INC /I$SRC /c $SRC/$f.c /Fo$od/$f.obj
+      $1 /I$SRC /c $SRC/$f.c /Fo$od/$f.obj
   done
-  lld-link /nologo /dll /machine:x64 /out:$lib $od/*.obj \
-    /libpath:$XW/crt/lib/x86_64 /libpath:$XW/sdk/lib/um/x86_64 /libpath:$XW/sdk/lib/ucrt/x86_64
+  lld-link /nologo /dll /machine:x64 /out:$lib $od/*.obj $2
   rm -f $OUT/swisseph3.lib $OUT/swisseph3.exp
   echo "build_native.sh: done, $(wc -c < $lib) bytes"
   exit 0
+}
+# cross build on Linux with the CRT and SDK of xwin
+if [ "$1" = "win32-x86-64" ]; then
+  XW=${XW:-$HOME/xwin}
+  test -d $XW/crt || { echo "build_native.sh: xwin not found in $XW" >&2; exit 1; }
+  build_win "/imsvc $XW/crt/include /imsvc $XW/sdk/include/ucrt /imsvc $XW/sdk/include/um /imsvc $XW/sdk/include/shared" \
+    "/libpath:$XW/crt/lib/x86_64 /libpath:$XW/sdk/lib/um/x86_64 /libpath:$XW/sdk/lib/ucrt/x86_64"
 fi
 test -z "$1" || { echo "build_native.sh: unknown target $1" >&2; exit 1; }
 # ---- this platform; JNA resource prefix (com.sun.jna.Platform.RESOURCE_PREFIX) ----
 os=$(uname -s); cpu=$(uname -m)
+# Windows (Git Bash) with Visual Studio: run after vcvars64.bat (INCLUDE, LIB set)
+case "$os" in
+  MINGW64*|MSYS*)
+    test -n "$INCLUDE" || { echo "build_native.sh: INCLUDE not set; run vcvars64.bat of Visual Studio first" >&2; exit 1; }
+    build_win "" "" ;;
+esac
 case "$os-$cpu" in
   Linux-x86_64)   prefix=linux-x86-64;   lib=libswisseph3.so;    shared="-shared" ;;
   Linux-aarch64)  prefix=linux-aarch64;  lib=libswisseph3.so;    shared="-shared" ;;
