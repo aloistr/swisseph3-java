@@ -7,10 +7,11 @@ astrological charts with planets, houses and asteroids.
   sources of the release and loaded with JNA)
 - Thread safe by design: built on the state contexts of Swiss Ephemeris 3
 - Java 8 or newer; JNA 5.19.1
-- Tested on Linux x86-64 (OpenJDK 1.8.0_514); other platforms follow
+- Built and tested by GitHub Actions on Linux x86-64 and aarch64, macOS
+  Intel and arm64, Windows x64; Java 8 and 17
 
-> Version 3.2.0 (Swiss Ephemeris 3.02.00), in development, not yet
-> published.
+> Version 3.2.0, contains Swiss Ephemeris 3.02.00. Not yet on Maven
+> Central: build from source or use the jars of the GitHub CI.
 
 API documentation: <https://www.astro.com/swisseph/bindings/java/>
 (from the first release on). All Swiss Ephemeris bindings:
